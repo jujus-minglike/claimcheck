@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClaimCheck — check the facts in your headline before you publish</title>
+<meta name="description" content="ClaimCheck pulls the numbers, dates and entities out of a headline, classifies the claim with an in-browser AI model, and cross-checks each element against Wikipedia — before you hit publish.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-header">
+  <h1>ClaimCheck</h1>
+  <p class="tagline">Check the facts in your headline <em>before</em> you publish.</p>
+</header>
+
+<main>
+  <section class="card intro">
+    <p>
+      AI writing tools make it easy to produce a headline with a wrong amount or a wrong date in it —
+      this tool was born from exactly that mistake. Paste a headline or claim below: ClaimCheck extracts
+      the checkable elements (amounts, percentages, quantities, dates, named entities), classifies the
+      text with a small AI model that runs entirely in your browser, and cross-checks each element
+      against Wikipedia summaries. Nothing you paste leaves your device except the entity lookups
+      sent to Wikipedia.
+    </p>
+    <p class="topics">Responsible AI · Education &amp; media literacy · Creator tools</p>
+  </section>
+
+  <section class="card">
+    <label for="claim-input"><strong>Your headline or claim</strong></label>
+    <textarea id="claim-input" rows="4" placeholder="Paste a headline or claim here, e.g. “City council approves $2.5 million library renovation, opening March 3, 2027…”"></textarea>
+    <div class="samples-row">
+      <span class="samples-label">Try a demo sample:</span>
+      <span id="samples"></span>
+    </div>
+    <p class="hint">Demo samples are illustrative examples written for this demo (one accurate, one with a wrong number, one with a wrong date) — they are not live news.</p>
+    <button id="analyze-btn" type="button">Analyze claim</button>
+    <div id="model-progress" class="progress" hidden>
+      <div class="progress-track"><div id="model-progress-bar" class="progress-bar"></div></div>
+      <p id="model-progress-text" class="hint"></p>
+    </div>
+  </section>
+
+  <div id="results" aria-live="polite"></div>
+
+  <footer class="site-footer">
+    <p>
+      ClaimCheck is a pre-publish aid, not a fact-checking verdict: a match only means the same value
+      appears in a Wikipedia summary. Always verify important claims against primary sources.
+      AI classification runs locally via Transformers.js (nli-deberta-v3-xsmall); source lookups use the
+      public Wikipedia API. No API keys, no tracking, no server.
+    </p>
+  </footer>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
