@@ -256,12 +256,20 @@ function dateMatchInText(claim, sourceText) {
 /* --------------------- AI classification config -------------------------- */
 
 /**
- * Zero-shot classification tuning (v2).
+ * Zero-shot classification tuning (v3, chosen by measurement — see README).
  * The NLI model scores natural-language hypotheses better than bare category
  * words, so the candidate labels are full statements, the pipeline is called
  * with a hypothesis template, and the winning statement is mapped back to a
  * short display name for the UI. To re-tune the classifier, edit this
  * constant only — the call site and the rule-based fallback both read it.
+ *
+ * There is deliberately NO catch-all "something else" label: measured with
+ * the real model (Node, @xenova/transformers 2.17.2), the v2 four-label set
+ * let the vague catch-all absorb factual statements — the Eiffel Tower
+ * sample scored other=50.9% vs factual=30.4%. With the three labels below,
+ * all six probe sentences (the three built-in samples plus an opinion, a
+ * prediction and an extra factual sentence) classify correctly, and the
+ * built-in samples score factual at 61.9% / 76.7% / 78.4%.
  */
 const CLASSIFIER_CONFIG = {
   model: 'Xenova/nli-deberta-v3-xsmall',
@@ -270,7 +278,6 @@ const CLASSIFIER_CONFIG = {
     { id: 'factual', text: 'a factual statement about the real world', display: 'Factual claim' },
     { id: 'opinion', text: 'a personal opinion', display: 'Opinion' },
     { id: 'prediction', text: 'a prediction about the future', display: 'Prediction' },
-    { id: 'other', text: 'something else', display: 'Other' },
   ],
 };
 
@@ -333,7 +340,9 @@ if (typeof document !== 'undefined') {
     if (/\d/.test(t) || /\b(said|announced|reported|according to)\b/.test(t)) {
       return { label: classifierDisplayLabel('factual'), score: null, ai: false };
     }
-    return { label: classifierDisplayLabel('other'), score: null, ai: false };
+    // No catch-all class since v3 (see CLASSIFIER_CONFIG): unmarked text in
+    // this app's domain is most likely a plain factual statement.
+    return { label: classifierDisplayLabel('factual'), score: null, ai: false };
   }
 
   async function classifyWithAI(text) {

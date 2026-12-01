@@ -18,7 +18,7 @@ Paste a headline or claim, and ClaimCheck:
    (`25%`), quantities (`1,246 drones`), dates (`July 20, 1975`, `2026-11-28`,
    bare years), and named entities (`Eiffel Tower`, `Apollo 11`) — using
    transparent, rule-based JavaScript.
-2. **Classifies the text** as *factual claim / opinion / prediction / other* with
+2. **Classifies the text** as *factual claim / opinion / prediction* with
    a small AI model (Transformers.js, `nli-deberta-v3-xsmall` zero-shot) that runs
    **entirely in the browser** — no server, no API key, nothing uploaded. If the
    model cannot be downloaded, the app degrades gracefully to a clearly labelled
@@ -83,21 +83,44 @@ the code path and the graceful-degradation path (rule-based results with the AI
 unavailable) are implemented and reviewed, and model inference is best verified
 by opening the page in a browser and clicking “Analyze claim”.
 
-**v2 label tuning — pending online re-test （标签调优待线上复测）:** in a live
-browser test, v1's bare category labels (“factual claim / opinion / prediction /
-other”) misclassified the accurate Eiffel Tower sample as *other* (49.9%). The
-candidate labels are now natural-language statements (“a factual statement
-about the real world”, “a personal opinion”, “a prediction about the future”,
-“something else”) passed with the hypothesis template “This text is {}.”, and
-the winning statement is mapped back to the short display names (Factual claim /
-Opinion / Prediction / Other). The labels, template and model name live in a
-single `CLASSIFIER_CONFIG` constant in `app.js`, and the rule-based fallback
-returns the same display names. This tuning was **not** re-verified with the
-in-browser model in the build environment — it must be re-tested online after
-deployment (open the page, run Sample 1, confirm it no longer lands on Other).
-What was verified locally for v2: `node --check` passes, and 22 Node checks
-(the v1 extraction cases plus the new label-config and display-mapping cases)
-all pass.
+**v2 label tuning (superseded by v3):** v1's bare category labels (“factual
+claim / opinion / prediction / other”) misclassified the accurate Eiffel Tower
+sample as *other* (49.9%) in a live browser test. v2 switched to
+natural-language statement labels with the hypothesis template
+“This text is {}.”, but a live re-test still landed on *Other* (51.1%).
+
+**v3 label selection — measured with the real model （真实模型实测选型）:**
+the label set was chosen by running the actual model locally under Node
+(`@xenova/transformers` 2.17.2, `Xenova/nli-deberta-v3-xsmall` — the same
+library version and model the page loads) over six probe sentences: the three
+built-in samples plus an added clear opinion, a clear prediction and an extra
+factual sentence. The local run first reproduced the live v2 failure
+(Eiffel Tower sample: *other* 50.9% vs *factual* 30.4%, matching the 51.1%
+seen online), which validates the local setup as a proxy for the browser.
+Four label schemes were compared (top-1 scores):
+
+| Scheme | S1 Eiffel (fact) | S2 Great Wall (fact) | S3 Titanic (fact) | Opinion probe | Prediction probe | Extra fact probe | Total |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A — v2, 4 labels incl. “something else” | ✗ other 50.9% | ✓ 59.3% | ✓ 64.3% | ✓ 73.1% | ✓ 76.5% | ✓ 34.4% | 5/6 |
+| B — v2 minus the catch-all (3 labels) | ✓ 61.9% | ✓ 76.7% | ✓ 78.4% | ✓ 74.1% | ✓ 90.7% | ✓ 50.6% | **6/6** |
+| C — topic labels (“facts and information”, …) | ✓ 47.3% | ✓ 59.9% | ✓ 68.0% | ✓ 90.9% | ✓ 71.3% | ✓ 47.8% | 6/6 |
+| D — “verifiable factual claim” wording (3 labels) | ✓ 53.1% | ✓ 49.5% | ✓ 61.8% | ✗ fact 77.2% | ✓ 98.0% | ✗ prediction 42.5% | 4/6 |
+
+Scheme B was selected: it ties C at 6/6 with all three built-in samples
+correct, but wins the tie-break on confidence margins — its weakest winning
+margin is 10.7 points (extra fact probe) vs C's 6.7 points (on Sample 1
+itself), and its mean top-1 confidence is 72.1% vs C's 64.2%. The root cause
+of the v1/v2 failures was the vague catch-all label: “This text is something
+else.” is nearly unfalsifiable, so the small NLI model parked factual
+statements there. v3 therefore ships exactly three labels (factual / opinion /
+prediction) in `CLASSIFIER_CONFIG`, and the rule-based fallback returns the
+same three display names (its previous “Other” default now resolves to
+Factual claim). Verified locally for v3: `node --check` passes, and 27 Node
+regression checks (extraction, date/number cross-check helpers, and the
+label-config / display-mapping consistency) all pass. Still outstanding: a
+final in-browser confirmation after deployment — the Node measurement used
+the identical model and library, but browser inference itself has not been
+re-run since the v3 change.
 
 ## Limitations & roadmap
 
