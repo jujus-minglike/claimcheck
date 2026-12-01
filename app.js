@@ -253,12 +253,40 @@ function dateMatchInText(claim, sourceText) {
   return partial ? 'partial' : 'none';
 }
 
+/* --------------------- AI classification config -------------------------- */
+
+/**
+ * Zero-shot classification tuning (v2).
+ * The NLI model scores natural-language hypotheses better than bare category
+ * words, so the candidate labels are full statements, the pipeline is called
+ * with a hypothesis template, and the winning statement is mapped back to a
+ * short display name for the UI. To re-tune the classifier, edit this
+ * constant only — the call site and the rule-based fallback both read it.
+ */
+const CLASSIFIER_CONFIG = {
+  model: 'Xenova/nli-deberta-v3-xsmall',
+  hypothesisTemplate: 'This text is {}.',
+  labels: [
+    { id: 'factual', text: 'a factual statement about the real world', display: 'Factual claim' },
+    { id: 'opinion', text: 'a personal opinion', display: 'Opinion' },
+    { id: 'prediction', text: 'a prediction about the future', display: 'Prediction' },
+    { id: 'other', text: 'something else', display: 'Other' },
+  ],
+};
+
+/** Map a classifier label (config id or full statement) to its display name. */
+function classifierDisplayLabel(label) {
+  const hit = CLASSIFIER_CONFIG.labels.find((l) => l.id === label || l.text === label);
+  return hit ? hit.display : label;
+}
+
 /* --------------------------- Node export -------------------------------- */
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     extractAmounts, extractDates, extractEntities,
     numbersMentioned, dateMatchInText, dateLabel,
+    CLASSIFIER_CONFIG, classifierDisplayLabel,
   };
 }
 
@@ -297,15 +325,15 @@ if (typeof document !== 'undefined') {
   function heuristicType(text) {
     const t = text.toLowerCase();
     if (/\b(i think|i believe|in my opinion|should|must|best|worst|greatest)\b/.test(t)) {
-      return { label: 'opinion', score: null, ai: false };
+      return { label: classifierDisplayLabel('opinion'), score: null, ai: false };
     }
     if (/\bwill\b|\bby 20\d\d\b|\bnext year\b|\bplans? to\b|\bexpected to\b/.test(t)) {
-      return { label: 'prediction', score: null, ai: false };
+      return { label: classifierDisplayLabel('prediction'), score: null, ai: false };
     }
     if (/\d/.test(t) || /\b(said|announced|reported|according to)\b/.test(t)) {
-      return { label: 'factual claim', score: null, ai: false };
+      return { label: classifierDisplayLabel('factual'), score: null, ai: false };
     }
-    return { label: 'other', score: null, ai: false };
+    return { label: classifierDisplayLabel('other'), score: null, ai: false };
   }
 
   async function classifyWithAI(text) {
@@ -314,7 +342,7 @@ if (typeof document !== 'undefined') {
         const mod = await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/+esm');
         mod.env.allowLocalModels = false;
         setProgress(true, 'Loading in-browser AI model (one-time download)…', 0);
-        const clf = await mod.pipeline('zero-shot-classification', 'Xenova/nli-deberta-v3-xsmall', {
+        const clf = await mod.pipeline('zero-shot-classification', CLASSIFIER_CONFIG.model, {
           progress_callback: (p) => {
             if (p && p.status === 'progress' && p.file) {
               setProgress(true, `Downloading model file ${p.file} — ${Math.round(p.progress || 0)}%`, p.progress);
@@ -327,8 +355,11 @@ if (typeof document !== 'undefined') {
       })();
     }
     const clf = await classifierPromise;
-    const out = await clf(text, ['factual claim', 'opinion', 'prediction', 'other']);
-    return { label: out.labels[0], score: out.scores[0], ai: true };
+    const candidateLabels = CLASSIFIER_CONFIG.labels.map((l) => l.text);
+    const out = await clf(text, candidateLabels, {
+      hypothesis_template: CLASSIFIER_CONFIG.hypothesisTemplate,
+    });
+    return { label: classifierDisplayLabel(out.labels[0]), score: out.scores[0], ai: true };
   }
 
   async function wikiSummary(entity) {

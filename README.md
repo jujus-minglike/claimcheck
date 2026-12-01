@@ -83,6 +83,22 @@ the code path and the graceful-degradation path (rule-based results with the AI
 unavailable) are implemented and reviewed, and model inference is best verified
 by opening the page in a browser and clicking “Analyze claim”.
 
+**v2 label tuning — pending online re-test （标签调优待线上复测）:** in a live
+browser test, v1's bare category labels (“factual claim / opinion / prediction /
+other”) misclassified the accurate Eiffel Tower sample as *other* (49.9%). The
+candidate labels are now natural-language statements (“a factual statement
+about the real world”, “a personal opinion”, “a prediction about the future”,
+“something else”) passed with the hypothesis template “This text is {}.”, and
+the winning statement is mapped back to the short display names (Factual claim /
+Opinion / Prediction / Other). The labels, template and model name live in a
+single `CLASSIFIER_CONFIG` constant in `app.js`, and the rule-based fallback
+returns the same display names. This tuning was **not** re-verified with the
+in-browser model in the build environment — it must be re-tested online after
+deployment (open the page, run Sample 1, confirm it no longer lands on Other).
+What was verified locally for v2: `node --check` passes, and 22 Node checks
+(the v1 extraction cases plus the new label-config and display-mapping cases)
+all pass.
+
 ## Limitations & roadmap
 
 - Cross-checks compare against Wikipedia *summaries* only — a value can be true
